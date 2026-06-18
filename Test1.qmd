@@ -1,0 +1,170 @@
+---
+title: ""
+format: html
+---
+
+```{r}
+#| label: load packages
+#| message: false
+#| warning: false
+#| echo: false
+
+library(tidyverse)
+library(sf)
+library(lubridate)
+library(readxl)
+library(here)
+library(amt)
+library(tidyr)
+library(plotly)
+library(leaflet)
+```
+
+
+```{r}
+#| label: import data
+#| message: false
+#| warning: false
+#| include: false
+
+RawData_Amitha <- read_excel(here("RawData-Amitha.xlsx"))
+head(RawData_Amitha)
+str(RawData_Amitha)
+```
+
+
+```{r}
+#| label: data preprocesing
+#| message: false
+#| warning: false
+#| echo: false
+
+# Clean the column names so there are no spaces
+cleaned_Amitha <- RawData_Amitha |>
+  rename(
+    collar_id = COLLARID,
+    gps_time = `GPS TIME`,  
+    lat = LAT,
+    lon = LON
+  )
+
+
+cleaned_Amitha <- cleaned_Amitha |>
+  mutate(
+  # Force R to read the date-time format in Sri Lankan time
+    gps_time = ymd_hms(gps_time, tz = "Asia/Colombo")
+  ) |>
+  # Drop any rows that might have missing coordinates or timestamps
+  filter(!is.na(lat) & !is.na(lon) & !is.na(gps_time))
+
+
+# Prepare your original data for mapping
+map_Amitha_df <- cleaned_Amitha |>
+  mutate(
+    # Get the full month name (e.g., "January", "February")
+    month_name = month(gps_time, label = TRUE, abbr = FALSE),
+    # Get the calendar week
+    week_num = epiweek(gps_time),
+    week_label = paste("Week", week_num),
+    # Get the day of the week 
+    day_of_week = wday(gps_time, label = TRUE, abbr = TRUE)
+  )
+
+
+# A custom list of 12 bright, deep/dark colors
+dark_vibrant_colors <- c(
+  "#E41A1C", "#377EB8", "#D4AF37", "#984EA3", 
+  "#FF7F00", "#A65628", "#F781BF", "#008080",  
+  "#4DAF4A", "#00008B", "#006400", "#8B0000")
+
+
+# Apply this custom palette to your month names
+color_palette1 <- colorFactor(palette = dark_vibrant_colors, domain = map_Amitha_df$month_name)
+```
+
+```{r}
+#| label: map_all1
+#| message: false
+#| warning: false
+#| echo: false
+
+leaflet(map_Amitha_df) |>
+  # Add a realistic satellite background
+  addProviderTiles(providers$Esri.WorldImagery, group = "Satellite") |>
+  addProviderTiles(providers$OpenStreetMap, group = "Street Map") |>
+  
+  # Draw the physical trajectory shape connecting your original points
+  addPolylines(lng = ~lon, lat = ~lat, 
+               color = "darkgray", 
+               weight = 2, 
+               opacity = 0.7) |>
+  
+  # Add individual hourly markers color-coded by the day of the week
+  addCircleMarkers(
+    lng = ~lon, lat = ~lat,
+    color = ~color_palette1(month_name),
+    radius = 4,
+    stroke = FALSE, fillOpacity = 0.8,
+    popup = ~paste("<b>Date:</b>", gps_time, "<br><b>Day:</b>", day_of_week)
+  ) |>
+  
+  # Add a legend and layer controls
+  addLegend(pal = color_palette1, values = ~month_name, title = "month", position = "bottomright") |>
+  addLayersControl(baseGroups = c( "Street Map","Satellite"), options = layersControlOptions(collapsed = FALSE))
+```
+
+\
+\
+\
+\
+
+
+
+```{r}
+#| label: shape_file
+#| message: false
+#| warning: false
+#| echo: false
+#| results: 'hide'
+
+# 1. Convert your dataframe into a spatial object
+# We use your original LON and LAT, setting the CRS to WGS84 (4326)
+amitha_points_sf <- st_as_sf(map_Amitha_df, 
+                             coords = c("lon", "lat"), 
+                             crs = 4326)
+
+# 2. Export to a Shapefile
+# This creates a folder or set of files named 'Amitha_Points' in your working directory
+st_write(amitha_points_sf, "Amitha_Points.shp", delete_layer = TRUE)
+```
+
+```{r}
+#| label: map_all2
+#| message: false
+#| warning: false
+#| echo: false
+#| results: 'hide'
+
+
+# 1. Read the shapefile points you exported earlier
+amitha_sf <- st_read("Amitha_Points.shp")
+
+# 2. Plot the tracking points over a coordinate grid
+ggplot() +
+  # This layers your shapefile points onto a clean plot
+  geom_sf(data = amitha_sf, aes(color = mnth_nm), size = 1.2, alpha = 0.8) +
+  
+  # Pick a nice color scale for the months (Note: 'month_name' was shortened to 'mnth_nm' by the shapefile driver)
+  scale_color_brewer(palette = "Set2") +
+  
+  # Make it look clean and geographic
+  theme_minimal() +
+  labs(
+    title = "Amitha's Tracking Data",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Month"
+  )
+```
+
+
