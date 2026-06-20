@@ -82,11 +82,37 @@ dark_vibrant_colors <- c(
 color_palette1 <- colorFactor(palette = dark_vibrant_colors, domain = map_Amitha_df$month_name)
 ```
 
+
 ```{r}
 #| label: map_all1
 #| message: false
 #| warning: false
 #| echo: false
+
+leaflet(map_Amitha_df) |>
+  # Add a background
+  addProviderTiles(providers$OpenStreetMap, group = "Street Map") |>
+  
+  # Draw the physical trajectory shape connecting your original points
+  addPolylines(lng = ~lon, lat = ~lat, 
+               color = "#8B0000", 
+               weight = 2, 
+               opacity = 0.7)
+  
+```
+
+\
+\
+\
+
+
+```{r}
+#| label: map_all1
+#| message: false
+#| warning: false
+#| echo: false
+
+#map_Amitha_df <- map_Amitha_df |> filter( month_name == "March" & month_name == "January" )
 
 leaflet(map_Amitha_df) |>
   # Add a realistic satellite background
@@ -117,8 +143,6 @@ leaflet(map_Amitha_df) |>
 \
 \
 \
-
-
 
 ```{r}
 #| label: shape_file
