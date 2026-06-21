@@ -84,7 +84,7 @@ color_palette1 <- colorFactor(palette = dark_vibrant_colors, domain = map_Amitha
 
 
 ```{r}
-#| label: map_all1
+#| label: map_all
 #| message: false
 #| warning: false
 #| echo: false
